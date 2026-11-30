@@ -26,3 +26,5 @@ uploads/
 *.njsproj
 *.sln
 *.sw?
+
+prompts/business-assistant/.ai-secret.json

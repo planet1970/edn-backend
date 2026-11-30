@@ -1754,6 +1754,112 @@ export class NewEdService implements OnModuleInit {
       .join('\n\n---\n\n');
   }
 
+  private getAiConfigPaths() {
+    const dir = path.join(process.cwd(), 'prompts', 'business-assistant');
+    return {
+      dir,
+      configPath: path.join(dir, 'config.json'),
+      secretPath: path.join(dir, '.ai-secret.json'),
+    };
+  }
+
+  private getAiAssistantConfigInternal() {
+    const { configPath, secretPath } = this.getAiConfigPaths();
+    let baseUrl = 'https://integrate.api.nvidia.com/v1';
+    let model = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct';
+    let apiKey = process.env.NVIDIA_API_KEY || '';
+
+    if (fs.existsSync(configPath)) {
+      try {
+        const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        if (cfg?.baseUrl) baseUrl = String(cfg.baseUrl).trim().replace(/\/+$/, '');
+        if (cfg?.model) model = String(cfg.model).trim();
+      } catch {
+        // ignore invalid config.json
+      }
+    }
+
+    if (fs.existsSync(secretPath)) {
+      try {
+        const sec = JSON.parse(fs.readFileSync(secretPath, 'utf8'));
+        if (sec?.apiKey) apiKey = String(sec.apiKey).trim();
+      } catch {
+        // ignore invalid secret file
+      }
+    }
+
+    return { baseUrl, model, apiKey };
+  }
+
+  async getAiAssistantSettings() {
+    const { baseUrl, model, apiKey } = this.getAiAssistantConfigInternal();
+    const maskedKey = apiKey
+      ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`
+      : '';
+    return {
+      baseUrl,
+      model,
+      hasApiKey: Boolean(apiKey),
+      maskedKey,
+      presetModels: [
+        'meta/llama-3.3-70b-instruct',
+        'nvidia/llama-3.1-nemotron-70b-instruct',
+        'qwen/qwen2.5-72b-instruct',
+        'mistralai/mistral-large-2-instruct',
+        'deepseek-ai/deepseek-r1',
+        'meta/llama-3.1-8b-instruct',
+      ],
+    };
+  }
+
+  async updateAiAssistantSettings(data: { baseUrl?: string; model?: string; apiKey?: string }) {
+    const { dir, configPath, secretPath } = this.getAiConfigPaths();
+    fs.mkdirSync(dir, { recursive: true });
+
+    const current = this.getAiAssistantConfigInternal();
+    const nextBaseUrl = (data.baseUrl ?? current.baseUrl).trim().replace(/\/+$/, '') || 'https://integrate.api.nvidia.com/v1';
+    const nextModel = (data.model ?? current.model).trim() || 'meta/llama-3.3-70b-instruct';
+
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ baseUrl: nextBaseUrl, model: nextModel }, null, 2),
+      'utf8',
+    );
+
+    if (data.apiKey !== undefined && data.apiKey.trim()) {
+      fs.writeFileSync(
+        secretPath,
+        JSON.stringify({ apiKey: data.apiKey.trim() }, null, 2),
+        'utf8',
+      );
+    }
+
+    return this.getAiAssistantSettings();
+  }
+
+  async fetchNvidiaModels() {
+    const { baseUrl, apiKey } = this.getAiAssistantConfigInternal();
+    if (!apiKey) {
+      throw new BadRequestException('Modelleri çekmek için önce NVIDIA API Anahtarını kaydedin.');
+    }
+
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new ServiceUnavailableException(`NVIDIA model listesi alınamadı (${res.status}): ${txt.slice(0, 200)}`);
+    }
+    const json: any = await res.json();
+    const list: string[] = Array.isArray(json?.data)
+      ? json.data
+          .map((m: any) => String(m?.id || '').trim())
+          .filter(Boolean)
+          .sort()
+      : [];
+    return { models: list };
+  }
+
   async chatWithBusinessAssistant(
     userId: number,
     rawMessage: string,
@@ -1787,9 +1893,9 @@ export class NewEdService implements OnModuleInit {
     recent.push(now);
     this.aiRateMap.set(userId, recent);
 
-    const apiKey = process.env.NVIDIA_API_KEY;
+    const { baseUrl, model, apiKey } = this.getAiAssistantConfigInternal();
     if (!apiKey) {
-      throw new ServiceUnavailableException('Yapay zeka asistanı için NVIDIA_API_KEY henüz yapılandırılmamış.');
+      throw new ServiceUnavailableException('Yapay zeka asistanı için NVIDIA API anahtarı henüz yapılandırılmamış.');
     }
 
     const rulesMarkdown = this.loadBusinessAssistantRules();
@@ -1818,9 +1924,7 @@ export class NewEdService implements OnModuleInit {
       .slice(-8)
       .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }));
 
-    const model = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct';
-
-    const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

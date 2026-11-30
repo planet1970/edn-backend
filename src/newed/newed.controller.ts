@@ -273,6 +273,30 @@ export class NewEdController {
     );
   }
 
+  @Get('business/ai-settings')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RoleGuard)
+  @Roles('ADMIN')
+  getAiAssistantSettings() {
+    return this.newEdService.getAiAssistantSettings();
+  }
+
+  @Put('business/ai-settings')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RoleGuard)
+  @Roles('ADMIN')
+  updateAiAssistantSettings(@Body() body: { baseUrl?: string; model?: string; apiKey?: string }) {
+    return this.newEdService.updateAiAssistantSettings(body || {});
+  }
+
+  @Get('business/ai-models')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RoleGuard)
+  @Roles('ADMIN')
+  fetchNvidiaModels() {
+    return this.newEdService.fetchNvidiaModels();
+  }
+
   @Patch('business/profile')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'))
