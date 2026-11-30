@@ -41,7 +41,7 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           password: ${{ secrets.PASSWORD }}
-          source: "dist,package.json,package-lock.json,prisma"
+          source: "dist,package.json,package-lock.json,prisma,prompts"
           target: "/root/edn/backend"
 
       - name: Deploy on Server
@@ -61,9 +61,13 @@ jobs:
             # Yedekleme ve mevcut .env değerlerini koruma
             GEMINI=""
             HF=""
+            NVIDIA_KEY=""
+            NVIDIA_MDL=""
             if [ -f .env ]; then
-              GEMINI=$(grep GEMINI_API_KEY .env | cut -d '=' -f2-)
-              HF=$(grep HUGGINGFACE_API_KEY .env | cut -d '=' -f2-)
+              GEMINI=$(grep '^GEMINI_API_KEY=' .env | cut -d '=' -f2-)
+              HF=$(grep '^HUGGINGFACE_API_KEY=' .env | cut -d '=' -f2-)
+              NVIDIA_KEY=$(grep '^NVIDIA_API_KEY=' .env | cut -d '=' -f2-)
+              NVIDIA_MDL=$(grep '^NVIDIA_MODEL=' .env | cut -d '=' -f2-)
             fi
             
             # Bağımlılıkları kuralım
@@ -79,6 +83,12 @@ jobs:
             fi
             if [ ! -z "$HF" ]; then
               echo "HUGGINGFACE_API_KEY=$HF" >> .env
+            fi
+            if [ ! -z "$NVIDIA_KEY" ]; then
+              echo "NVIDIA_API_KEY=$NVIDIA_KEY" >> .env
+            fi
+            if [ ! -z "$NVIDIA_MDL" ]; then
+              echo "NVIDIA_MODEL=$NVIDIA_MDL" >> .env
             fi
             
             # Çakışmaları önlemek için eski ve yeni isimli PM2 servislerini silelim
