@@ -1958,6 +1958,7 @@ export class NewEdService implements OnModuleInit {
 
     const res = await fetch(`${effectiveBaseUrl}/chat/completions`, {
       method: 'POST',
+      signal: AbortSignal.timeout(55000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
