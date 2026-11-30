@@ -1802,6 +1802,7 @@ export class NewEdService implements OnModuleInit {
       hasApiKey: Boolean(apiKey),
       maskedKey,
       presetModels: [
+        'nvidia/nemotron-3-ultra-550b-a55b:free',
         'meta/llama-3.3-70b-instruct',
         'nvidia/llama-3.1-nemotron-70b-instruct',
         'qwen/qwen2.5-72b-instruct',
@@ -1899,6 +1900,11 @@ export class NewEdService implements OnModuleInit {
       throw new ServiceUnavailableException('Şu an yapay zeka asistanımızda yoğunluk yaşanıyor, lütfen biraz sonra tekrar deneyin.');
     }
 
+    const effectiveBaseUrl =
+      apiKey.startsWith('sk-or-') && baseUrl.includes('integrate.api.nvidia.com')
+        ? 'https://openrouter.ai/api/v1'
+        : baseUrl;
+
     const rulesMarkdown = this.loadBusinessAssistantRules();
     const places = await this.getMyBusinessPlaces(userId);
     const placeSummary =
@@ -1925,7 +1931,7 @@ export class NewEdService implements OnModuleInit {
       .slice(-8)
       .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }));
 
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await fetch(`${effectiveBaseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
