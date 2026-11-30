@@ -1840,25 +1840,50 @@ export class NewEdService implements OnModuleInit {
 
   async fetchNvidiaModels() {
     const { baseUrl, apiKey } = this.getAiAssistantConfigInternal();
-    if (!apiKey) {
-      throw new BadRequestException('Modelleri çekmek için önce NVIDIA API Anahtarını kaydedin.');
+    const collected = new Set<string>();
+
+    // 1. OpenRouter ücretsiz (:free) modellerini her zaman çek (herkese açık katalog)
+    try {
+      const orRes = await fetch('https://openrouter.ai/api/v1/models');
+      if (orRes.ok) {
+        const orJson: any = await orRes.json();
+        if (Array.isArray(orJson?.data)) {
+          for (const m of orJson.data) {
+            const id = String(m?.id || '').trim();
+            const isFree =
+              id.endsWith(':free') ||
+              (String(m?.pricing?.prompt) === '0' && String(m?.pricing?.completion) === '0');
+            if (id && isFree) {
+              collected.add(id);
+            }
+          }
+        }
+      }
+    } catch {
+      // OpenRouter erişilemezse devam et
     }
 
-    const res = await fetch(`${baseUrl}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new ServiceUnavailableException(`NVIDIA model listesi alınamadı (${res.status}): ${txt.slice(0, 200)}`);
+    // 2. NVIDIA NIM veya özel URL varsa ve API anahtarı tanımlıysa onun modellerini de ekle
+    if (apiKey && !baseUrl.includes('openrouter.ai')) {
+      try {
+        const res = await fetch(`${baseUrl}/models`, {
+          headers: { Authorization: `Bearer ${apiKey}` },
+        });
+        if (res.ok) {
+          const json: any = await res.json();
+          if (Array.isArray(json?.data)) {
+            for (const m of json.data) {
+              const id = String(m?.id || '').trim();
+              if (id) collected.add(id);
+            }
+          }
+        }
+      } catch {
+        // NVIDIA NIM erişilemezse OpenRouter listesiyle devam et
+      }
     }
-    const json: any = await res.json();
-    const list: string[] = Array.isArray(json?.data)
-      ? json.data
-          .map((m: any) => String(m?.id || '').trim())
-          .filter(Boolean)
-          .sort()
-      : [];
-    return { models: list };
+
+    return { models: Array.from(collected).sort() };
   }
 
   async chatWithBusinessAssistant(
