@@ -37,11 +37,19 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('E-posta veya şifre hatalı.');
     }
+    if (user.isActive === false) {
+      throw new UnauthorizedException('Hesabınız pasif durumdadır.');
+    }
 
     const isPasswordValid = await bcrypt.compare(loginDto.password, user.password);
     if (!isPasswordValid) {
       throw new UnauthorizedException('E-posta veya şifre hatalı.');
     }
+
+    await this.usersService.update(user.id, {
+      loginCount: { increment: 1 },
+      lastLoginAt: new Date(),
+    } as any);
 
     const payload = { sub: user.id, email: user.email, role: user.roleId };
     return {
@@ -59,9 +67,14 @@ export class AuthService {
     let user = await this.usersService.findOne(payload.email);
 
     if (user) {
-      if (!user.googleId) {
-        user = await this.usersService.update(user.id, { googleId: payload.googleId });
+      if (user.isActive === false) {
+        throw new UnauthorizedException('Hesabınız pasif durumdadır.');
       }
+      user = await this.usersService.update(user.id, {
+        ...(user.googleId ? {} : { googleId: payload.googleId }),
+        loginCount: { increment: 1 },
+        lastLoginAt: new Date(),
+      } as any);
     } else {
       user = await this.usersService.create({
         email: payload.email,
@@ -70,6 +83,8 @@ export class AuthService {
         googleId: payload.googleId,
         roleId: 'USER',
         isActive: true,
+        loginCount: 1,
+        lastLoginAt: new Date(),
       } as any);
     }
 

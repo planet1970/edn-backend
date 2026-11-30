@@ -22,6 +22,8 @@ model User {
   username          String?          @unique
   isActive          Boolean          @default(true)
   roleId            String?          @default("USER")
+  loginCount        Int              @default(0)
+  lastLoginAt       DateTime?
   completedMessages ContactMessage[] @relation("CompletedMessages")
   pageAuthorities   PageAuthority[]
   createdPlaces     Place[]          @relation("CreatedPlaces")
@@ -717,4 +719,192 @@ model AiModelSetting {
   customModels          Json     @default("[]")
   huggingFaceModels     Json     @default("[]")
   updatedAt             DateTime @updatedAt
+}
+
+model NewEdPlaceMeta {
+  id               Int      @id @default(autoincrement())
+  placeId          Int      @unique
+  shortDescription String?
+  address          String?
+  openingHours     String?
+  entryFee         String?
+  transportInfo    String?
+  phone            String?
+  website          String?
+  enIyiZaman       String?
+  kimIcin          String?
+  dogrulamaKaynagi String?
+  dogrulamaTarihi  String?  @default("Kasım 2026")
+  latitude         Float?
+  longitude        Float?
+  showMap          Boolean  @default(true)
+  campaignTitle    String?
+  campaignDetail   String?
+  campaignEndDate  String?
+  logoUrl          String?
+  placeType        String?  @default("GEZ")
+  oneCikanlar      Json     @default("[]")
+  benzerYerIds     Json     @default("[]")
+  viewCount        Int      @default(0)
+  pendingDraft     Json?
+  draftStatus      String?
+  draftUpdatedAt   DateTime?
+  updatedAt        DateTime @updatedAt
+}
+
+model NewEdPlaceViewStat {
+  id        Int      @id @default(autoincrement())
+  placeId   Int
+  date      DateTime
+  viewCount Int      @default(0)
+
+  @@unique([placeId, date])
+}
+
+model NewEdLocalEvent {
+  id          Int      @id @default(autoincrement())
+  title       String
+  category    String   @default("Etkinlik") // Tiyatro, Konser, Sergi, Spor, Söyleşi
+  eventDate   String   // e.g. "25 Kasım 2026"
+  eventTime   String?  // e.g. "20:00"
+  venue       String
+  priceInfo    String?  @default("Ücretsiz")
+  ticketUrl    String?
+  description  String?
+  isActive     Boolean  @default(true)
+  isAutoSynced Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model NewEdDutyPharmacy {
+  id           Int      @id @default(autoincrement())
+  name         String
+  district     String   @default("Merkez")
+  address      String
+  phone        String
+  mapUrl       String?
+  dutyDate     String?  // e.g. "Bugün (23 Kasım)"
+  isActive     Boolean  @default(true)
+  isAutoSynced Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model NewEdCityPulse {
+  id            String   @id @default("GLOBAL")
+  borderGates   Json     @default("[]")
+  markets       Json     @default("[]")
+  announcements Json     @default("[]")
+  weather       Json?
+  rates         Json?
+  updatedAt     DateTime @updatedAt
+}
+
+model NewEdPratikGuide {
+  id            Int      @id @default(autoincrement())
+  slug          String   @unique
+  title         String
+  shortDesc     String
+  category      String   @default("rota")
+  categoryTitle String   @default("Önerilen Rotalar")
+  readTime      String   @default("4 dk okuma")
+  oneCikanlar   Json     @default("[]")
+  content       Json     @default("[]")
+  tips          Json     @default("[]")
+  order         Int      @default(0)
+  isActive      Boolean  @default(true)
+  updatedLabel  String?  @default("Kasım 2026")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model NewEdSiteVisitSession {
+  id         Int      @id @default(autoincrement())
+  sessionKey String   @unique
+  visitorKey String?
+  entryPath  String
+  lastPath   String
+  referrer   String?
+  deviceType String?
+  pageCount  Int      @default(1)
+  startedAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([startedAt])
+}
+
+model NewEdDailyPageStat {
+  id        Int      @id @default(autoincrement())
+  path      String
+  pageTitle String?
+  date      DateTime @db.Date
+  viewCount Int      @default(0)
+
+  @@unique([path, date])
+  @@index([date])
+}
+
+model NewEdLocalStory {
+  id         Int      @id @default(autoincrement())
+  slug       String   @unique
+  title      String
+  subtitle   String?
+  author     String
+  authorRole String?
+  authorAvatarUrl String?
+  imageUrl   String?
+  readTime   String   @default("4 dk okuma")
+  summary    String?
+  quotes     String?
+  content    Json     @default("[]")
+  localTips  Json     @default("[]")
+  location   String?
+  dateLabel  String?  @default("Kasım 2026")
+  order      Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model NewEdSiteSetting {
+  id             String   @id @default("GLOBAL")
+  siteName       String   @default("Edirnego")
+  tagline        String   @default("Yeni Nesil Edirne Şehir Rehberi")
+  description    String?
+  contactEmail   String?  @default("info@edirnego.com")
+  instagram      String?  @default("https://instagram.com/edirnego")
+  facebook       String?  @default("https://facebook.com/edirnego")
+  twitter        String?  @default("https://twitter.com/edirnego")
+  heroBadge      String?  @default("EDİRNE ŞEHİR REHBERİ")
+  heroTitle      String?  @default("Edirne'yi Bir Edirneli Gibi Keşfedin")
+  heroSubtitle   String?
+  popularTags          Json     @default("[\"Selimiye Camii\",\"Tava Ciğeri\",\"Meriç Köprüsü\",\"Badem Ezmesi\",\"Edirne Peyniri\"]")
+  stats                Json     @default("{\"totalPlaces\":50,\"curatedRoutes\":5,\"verifiedGuides\":100}")
+  homeFeaturedPlaceIds Json     @default("[]")
+  homeFoodPlaceIds     Json     @default("[]")
+  privacyPolicy     String?
+  termsOfService    String?
+  cookiePolicy      String?
+  showBusinessLogin Boolean  @default(true)
+  adminPanelUrl     String?
+  updatedAt         DateTime @updatedAt
+}
+
+model NewEdPlaceApplication {
+  id            Int      @id @default(autoincrement())
+  businessName  String
+  categoryName  String?
+  subCategoryId Int?
+  contactName   String
+  phone         String
+  email         String?
+  address       String?
+  message       String?
+  status         String   @default("BEKLIYOR")
+  adminNote      String?
+  createdUserId  Int?
+  createdPlaceId Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

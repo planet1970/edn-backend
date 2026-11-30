@@ -26,6 +26,7 @@ import { TempPagesModule } from './temp-pages/temp-pages.module';
 import { MediaModule } from './media/media.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SocialMediaModule } from './social-media/social-media.module';
+import { NewEdModule } from './newed/newed.module';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { SocialMediaModule } from './social-media/social-media.module';
     TempPagesModule,
     MediaModule,
     SocialMediaModule,
+    NewEdModule,
   ],
   controllers: [],
   providers: [],
