@@ -1895,7 +1895,8 @@ export class NewEdService implements OnModuleInit {
 
     const { baseUrl, model, apiKey } = this.getAiAssistantConfigInternal();
     if (!apiKey) {
-      throw new ServiceUnavailableException('Yapay zeka asistanı için NVIDIA API anahtarı henüz yapılandırılmamış.');
+      this.logger.warn('İşletme asistanı isteği geldi ancak NVIDIA API anahtarı yapılandırılmamış.');
+      throw new ServiceUnavailableException('Şu an yapay zeka asistanımızda yoğunluk yaşanıyor, lütfen biraz sonra tekrar deneyin.');
     }
 
     const rulesMarkdown = this.loadBusinessAssistantRules();
