@@ -1695,7 +1695,7 @@ export class NewEdService implements OnModuleInit {
 
     return {
       sso_token: ssoToken,
-      target_path: user.roleId === 'ADMIN' ? '/' : '/my-pages',
+      target_path: '/',
     };
   }
 
