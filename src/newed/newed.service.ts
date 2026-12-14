@@ -2391,53 +2391,76 @@ export class NewEdService implements OnModuleInit {
     }
   }
 
+  private formatTurkishDistrict(raw: string): string {
+    const clean = (raw || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return 'Merkez';
+    return clean
+      .split(' ')
+      .map((w) => {
+        const lower = w.toLocaleLowerCase('tr-TR');
+        return lower.charAt(0).toLocaleUpperCase('tr-TR') + lower.slice(1);
+      })
+      .join(' ');
+  }
+
+  private formatTurkishDutyDate(isoDate?: string | null): string {
+    const dt = isoDate ? new Date(`${isoDate}T12:00:00+03:00`) : new Date();
+    if (Number.isNaN(dt.getTime())) return 'Bugün';
+    return new Intl.DateTimeFormat('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      weekday: 'long',
+      timeZone: 'Europe/Istanbul',
+    }).format(dt);
+  }
+
   private async fetchLiveDutyPharmacies() {
     try {
-      const res = await fetch('https://www.eczaneler.gen.tr/turkiye.php?lokasyon=22', {
+      const res = await fetch('https://www.edirneeo.org.tr/nobetci-eczaneler', {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7',
+          'Referer': 'https://www.edirne.bel.tr/',
         },
       });
       if (res.ok) {
         const html = await res.text();
-        const dateMatch = html.match(/<th[^>]*class=['"]py-2['"][^>]*>([^<]+)<a/i);
-        const dutyDate = dateMatch ? dateMatch[1].trim() : 'Bugün';
+        const dateMatch = html.match(/name=["']tarih1["'][^>]*value=["'](\d{4}-\d{2}-\d{2})["']/i);
+        const dutyDate = this.formatTurkishDutyDate(dateMatch ? dateMatch[1] : null);
 
-        const tbodyMatch = html.match(/<tbody>([\s\S]*?)<\/tbody>/i);
-        if (tbodyMatch) {
-          const tbody = tbodyMatch[1];
-          const pairRegex = /<tr[^>]*>([\s\S]*?)<\/tr>\s*<tr[^>]*class=['"]bottomborder['"][^>]*>([\s\S]*?)<\/tr>/gi;
-          const items: any[] = [];
-          let m: RegExpExecArray | null;
-          while ((m = pairRegex.exec(tbody)) !== null) {
-            const row1 = m[1];
-            const row2 = m[2];
-            const nameMatch = row1.match(/<b>([^<]+)<\/b>/i);
-            const mapMatch = row1.match(/href=['"](https:\/\/www\.google\.com\/maps[^'"]+)['"]/i);
-            const phoneMatch = row1.match(/fa-phone-square-alt[^>]*><\/i>\s*([^<]+)<\/td>/i);
-            const districtMatch = row1.match(/<i>([^<]+)<\/i>/i);
-            const addrMatch = row2.match(/class=['"]align-middle['"][^>]*>([^<]+)<\/td>/i);
-            if (nameMatch && addrMatch) {
-              const name = nameMatch[1].trim();
-              const district = districtMatch ? districtMatch[1].trim() : 'Merkez';
-              const mapUrl = mapMatch
-                ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${district}, Edirne`)}`
-                : null;
-              items.push({
-                name,
-                district,
-                address: addrMatch[1].trim(),
-                phone: phoneMatch ? phoneMatch[1].trim() : '',
-                mapUrl,
-                dutyDate,
-              });
-            }
-          }
+        const blocks = html.split(/<div[^>]*class=["'][^"']*\bnobetci\b[^"']*["'][^>]*>/i).slice(1);
+        const items: any[] = [];
+        for (const block of blocks) {
+          const titleMatch = block.match(/<h4[^>]*>\s*<strong>([^<]+)<\/strong>\s*-\s*([^<]+)<\/h4>/i);
+          if (!titleMatch) continue;
+          const name = titleMatch[1].replace(/\s+/g, ' ').trim();
+          const district = this.formatTurkishDistrict(titleMatch[2]);
+          const addrMatch = block.match(/fa-home[^>]*><\/i>\s*([\s\S]*?)\s*<br/i);
+          const address = addrMatch
+            ? addrMatch[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+            : '';
+          if (!name || !address) continue;
+
+          const phoneMatch = block.match(/href=["']tel:([^"']+)["']/i);
+          const mapMatch = block.match(/href=["'](https?:\/\/maps\.google\.com\/maps[^"']+)["']/i);
+          items.push({
+            name,
+            district,
+            address,
+            phone: phoneMatch ? phoneMatch[1].trim() : '',
+            mapUrl: mapMatch
+              ? mapMatch[1].trim()
+              : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${district}, Edirne`)}`,
+            dutyDate,
+          });
+        }
+        if (items.length > 0) {
           return items;
         }
       }
-    } catch {
-      // ignore network error
+    } catch (err: any) {
+      this.logger.warn(`Edirne Eczacı Odası nöbetçi eczane çekilemedi: ${err?.message || err}`);
     }
     return [];
   }
